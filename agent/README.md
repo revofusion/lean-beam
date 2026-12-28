@@ -52,3 +52,7 @@ Analyze and independently recheck the default benchmark with the following comma
 The six built-in statements were used to develop the templates. Results on them measure this specific workflow. To test generalization, use independent obligations and keep unsuccessful tasks in the denominator.
 
 The supplementary set in `agent/extra.json` was written after the templates were fixed. Run it separately with a fresh TEST_PROJECT and `python3 agent/plan.py agent/extra.json`. It is a coverage check, without a matched speed baseline.
+
+[Measured results and limitations](RESULTS.md). To run the transfer control on a fresh TEST_PROJECT, use `python3 agent/plan.py --direct > direct.jsonl`. This keeps the model prompt and shared module driver unchanged while issuing direct upstream calls.
+
+Replay the archived runs on Lean 4.38.0-rc2 with `python3 agent/replay.py agent/model.jsonl agent/plans.jsonl agent/direct.jsonl agent/extra.jsonl`. Audit text is version-sensitive.

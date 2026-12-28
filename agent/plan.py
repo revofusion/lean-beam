@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 import omp_trials as omp
-from compact import Beam, probe
+from compact import Beam, probe, batch, closed
 from tasks import TASKS
 
 PLAN = """Route each Lean 4 theorem to a tactic. Output ONLY a JSON array of strings,
@@ -35,7 +35,27 @@ def compile_plan(decl, strategy):
     return [base, base + " <;> split <;> omega", base + " <;> omega"]
 
 
-def run(obligations, rep):
+def upstream(b, path, line, candidates):
+    version = b.call("update", path=path)["version"]
+
+    def attempt(script):
+        return b.call(
+            "run_at", path=path, line=line, character=2, version=version, text=script
+        )
+
+    if len(candidates) > 1:
+        group = attempt(batch(candidates))
+        if closed(group):
+            i = int(group["traces"][-1].split("#")[-1])
+            if closed(attempt(candidates[i])):
+                return {"solved": i}
+    for i, t in enumerate(candidates):
+        if closed(attempt(t)):
+            return {"solved": i}
+    return {}
+
+
+def run(obligations, rep, direct=False):
     started = time.perf_counter()
     omp.SYSTEM = PLAN
     plans, usage = omp.generate("\n\n".join(obligations.values()))
@@ -62,7 +82,11 @@ def run(obligations, rep):
         for i, (record, line) in enumerate(zip(checks, lines)):
             if not record["candidates"]:
                 continue
-            value = probe(b, path, line, 2, record["candidates"])
+            value = (
+                upstream(b, path, line, record["candidates"])
+                if direct
+                else probe(b, path, line, 2, record["candidates"])
+            )
             if "solved" in value:
                 proof = record["candidates"][value["solved"]]
                 record["proof"] = proof
@@ -106,13 +130,21 @@ def run(obligations, rep):
 
 
 if __name__ == "__main__":
-    import sys
+    import argparse
+
+    cli = argparse.ArgumentParser()
+    cli.add_argument("input", nargs="?")
+    cli.add_argument("--direct", action="store_true")
+    args = cli.parse_args()
 
     # A custom file is a JSON object of trusted, public, self-contained declarations.
     declarations = (
-        json.loads(Path(sys.argv[1]).read_text())
-        if len(sys.argv) > 1
+        json.loads(Path(args.input).read_text())
+        if args.input
         else {name: decl for name, (decl, _) in TASKS.items()}
     )
     for rep in range(2):
-        print(json.dumps(run(declarations, rep), ensure_ascii=False), flush=True)
+        print(
+            json.dumps(run(declarations, rep, args.direct), ensure_ascii=False),
+            flush=True,
+        )

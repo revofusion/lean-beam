@@ -4,14 +4,20 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
-from tasks import source
+from tasks import source, TASKS
 
 
 def verify(row):
     name, proof = row["task"], row["proof"]
     # Trusted saved benchmark output only. Never evaluate unknown Lean programs.
-    text = source(name, proof) + "#print axioms target\n"
+    if name in TASKS:
+        text = source(name, proof)
+    else:
+        extra = json.loads(Path(__file__).with_name("extra.json").read_text())
+        text = "import Std\n" + extra[name] + " := by\n  " + proof + "\n"
+    text += "#print axioms target\n"
     result = subprocess.run(
         ["lake", "env", "lean", "--stdin"],
         cwd=os.environ["TEST_PROJECT"],
