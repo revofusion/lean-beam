@@ -1,0 +1,8 @@
+{
+  "map_length": "def bump : List Nat → List Nat\n  | [] => []\n  | x :: xs => (x+1) :: bump xs\ntheorem target (xs : List Nat) : (bump xs).length = xs.length",
+  "drop_length": "theorem target (xs : List Nat) (n : Nat) : (xs.drop n).length + min n xs.length = xs.length",
+  "bounded": "theorem target (i j n : Nat) (h : i < j) (k : j ≤ n) : i + 1 ≤ n",
+  "sum_append": "def sumN : List Nat → Nat\n  | [] => 0\n  | x :: xs => x + sumN xs\ntheorem target (xs ys : List Nat) : sumN (xs ++ ys) = sumN xs + sumN ys",
+  "dedup_reverse": "theorem target (xs : List Nat) (h : xs.Nodup) : xs.reverse.Nodup",
+  "doubled": "def twice : List Nat → List Nat\n  | [] => []\n  | x :: xs => x :: x :: twice xs\ntheorem target (xs : List Nat) : (twice xs).length = xs.length + xs.length"
+}

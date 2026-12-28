@@ -35,3 +35,20 @@ Use a disposable isolated project without sensitive files, with OMP already conf
     python3 agent/omp_trials.py > model.jsonl
 
 The headless OMP controller sends public obligations and previous feedback. It uses no built-in tools and replays generated tactic alternatives through the actual MCP endpoints. It compares batched upstream with the compact adapter, six candidate slots and six rounds maximum per task, two repetitions in alternating order. Both use low reasoning effort, fresh prompts and the same restricted tactic vocabulary. This is a controller experiment, not autonomous tool discovery. Record rejected generations, provider-reported input, cache and output tokens, and elapsed time including startup, model calls and final Lean replay. Compare totals per accepted proof and report failures. Do not publish raw machine paths or provider metadata.
+
+### Shared proof planning
+
+`python3 agent/plan.py > plans.jsonl` runs two repetitions of another workflow. The same OMP model reads six statements together, selects a strategy for each, and leaves expansion of basic induction, simplification, splitting and arithmetic tactics to the local runner. Beam tests those alternatives in one shared document. A fresh Lean process checks the assembled winners, with scopes separated by namespaces. Any failure in that final module rejects the entire batch. This workflow trades generality for lower generation cost. It only understands a small tactic vocabulary and makes no second model call for failures.
+
+To use your own public fixtures, pass a JSON object mapping labels to self-contained trusted Lean declarations. Each value should end with a theorem named `target` without a proof. The program adds `import Std` and wraps each job in a namespace. Only send declarations that can be shared with the selected model provider. Use a fresh project per execution. For example:
+
+    {"append_id": "theorem target (xs : List Nat) : xs ++ [] = xs"}
+
+Analyze and independently recheck the default benchmark with the following commands. Run only on trusted output since Lean proofs can execute code.
+
+    python3 agent/report.py model.jsonl
+    python3 agent/replay.py model.jsonl plans.jsonl
+
+The six built-in statements were used to develop the templates. Results on them measure this specific workflow. To test generalization, use independent obligations and keep unsuccessful tasks in the denominator.
+
+The supplementary set in `agent/extra.json` was written after the templates were fixed. Run it separately with a fresh TEST_PROJECT and `python3 agent/plan.py agent/extra.json`. It is a coverage check, without a matched speed baseline.

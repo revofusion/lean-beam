@@ -1,5 +1,4 @@
 import os
-from pathlib import Path
 import subprocess
 import unittest
 from compact import Beam, probe, dispatch
