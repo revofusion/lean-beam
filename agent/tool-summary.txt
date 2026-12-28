@@ -1,0 +1,6 @@
+upstream open {'ms': 812.413650499991, 'calls': 8.0, 'visible_bytes': 5232.0, 'schema_bytes': 10232.0}
+upstream warm {'ms': 75.40395550000767, 'calls': 8.0, 'visible_bytes': 5233.0, 'schema_bytes': 10232.0}
+first open {'ms': 795.8870744999444, 'calls': 3.0, 'visible_bytes': 1558.5, 'schema_bytes': 10232.0}
+first warm {'ms': 42.37755549996791, 'calls': 3.0, 'visible_bytes': 1559.5, 'schema_bytes': 10232.0}
+compact open {'ms': 767.9757989999416, 'calls': 1.0, 'visible_bytes': 221.0, 'schema_bytes': 602.0}
+compact warm {'ms': 43.81914849994928, 'calls': 1.0, 'visible_bytes': 221.0, 'schema_bytes': 602.0}

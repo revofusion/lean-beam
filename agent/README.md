@@ -1,0 +1,37 @@
+# Compact proof probes
+
+This optional Python 3.10+ stdio server keeps an upstream Beam core session open in one project. It exposes a single tool, `probe`. No changes to Lean, the kernel, the existing broker or global agent settings are needed. Use a trusted local project only. Lean tactics can run code.
+
+After installing Beam from this checkout, launch the following command through your MCP client.
+
+    python3 /absolute/path/to/agent/compact.py /absolute/path/to/project --server /absolute/path/to/lean-beam-mcp
+
+Example arguments for a tactic at the third line, after two spaces, with a zero-based UTF-16 column:
+
+    {"file":"Main.lean","line":2,"column":2,"tries":["rfl","simp","omega"]}
+
+Omit `tries` to inspect goals. Provide up to 32 complete alternatives to get a zero-based `solved` index or failure feedback. Each probe updates the document version, asks Lean to backtrack over alternatives using `first` and `done`, then independently replays the indicated candidate. Parser failures or missing traces fall back to separate trials. Tactical closure is speculative. **Save the chosen proof and check the full declaration.** The server never applies edits or writes module artifacts. Run ordinary Beam separately for navigation, cancellation, persistent handles, and multi-file operations. The adapter processes one request at a time and supports the 2025-11-25 stdio handshake.
+
+## Reproduce
+
+Use an empty project and run from the repository root with the same installed Beam for every arm.
+
+    export BEAM_SERVER="$HOME/.local/bin/lean-beam-mcp"
+    export TEST_PROJECT="$(mktemp -d)"
+    cp lean-toolchain "$TEST_PROJECT/"
+    echo 'name = "prooflab"' > "$TEST_PROJECT/lakefile.toml"
+    export LEAN_NUM_THREADS=4
+    python3 agent/test_compact.py
+    python3 agent/bench.py > tool.jsonl
+
+The integration test checks repairs after malformed alternatives, incomplete goals, exact source preservation and independent Lean acceptance. Six small tasks cover recursive map, fold, reverse, a count bound, arithmetic cancellation and list reconstruction. The statements adapt operations in Lean Init.Data.List and Nat with fresh recursive definitions. They are not a held-out production corpus.
+
+The tool test fixes seven alternatives with a late winner. It measures one cold document open and three warm calls per task, cycling all six server orders. Upstream uses update plus one probe per candidate. First uses the same batched Lean tactic and replay as the adapter directly on upstream. Compact includes the additional client transport. Timers exclude process launch and listing tools. Payload bytes serialize exposed calls and text content. They depend on workspace path length and are not token counts.
+
+## Model experiment
+
+Use a disposable isolated project without sensitive files, with OMP already configured for the exact Flare model. Only run this command if authorized to consume the model quota.
+
+    python3 agent/omp_trials.py > model.jsonl
+
+The headless OMP controller sends public obligations and previous feedback. It uses no built-in tools and replays generated tactic alternatives through the actual MCP endpoints. It compares batched upstream with the compact adapter, six candidate slots and six rounds maximum per task, two repetitions in alternating order. Both use low reasoning effort, fresh prompts and the same restricted tactic vocabulary. This is a controller experiment, not autonomous tool discovery. Record rejected generations, provider-reported input, cache and output tokens, and elapsed time including startup, model calls and final Lean replay. Compare totals per accepted proof and report failures. Do not publish raw machine paths or provider metadata.

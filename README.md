@@ -1,5 +1,7 @@
 # Lean Beam
 
+> Fork addition · [Compact proof probes and paired benchmarks](agent/README.md)
+
 Lean Beam gives AI agents and other tools an efficient way to work with Lean projects. It exposes
 Lean language-server extensions through a [`lean-beam` CLI](docs/SETUP.md#use-beam-from-a-lean-project)
 and an [MCP server](docs/SETUP.md#mcp-setup), keeping Lean's module context available across requests.
