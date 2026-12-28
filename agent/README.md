@@ -56,3 +56,37 @@ The supplementary set in `agent/extra.json` was written after the templates were
 [Measured results and limitations](RESULTS.md). To run the transfer control on a fresh TEST_PROJECT, use `python3 agent/plan.py --direct > direct.jsonl`. This keeps the model prompt and shared module driver unchanged while issuing direct upstream calls.
 
 Replay the archived runs on Lean 4.38.0-rc2 with `python3 agent/replay.py agent/model.jsonl agent/plans.jsonl agent/direct.jsonl agent/extra.jsonl`. Audit text is version-sensitive.
+
+## Multi-file workspace adapter, dependency checks, and reusable planner
+
+`agent/workspace.py` builds on the same persistent upstream `lean-beam-mcp --toolset core` session and `agent/depgraph.py` to support multi-file Lean 4.38 workflows (dependency edits, consumer recheck, `module` / `public import` visibility checks, module splits, deleted-module artifact cleanup, speculative command/tactic profiling, and batched multi-position probing):
+
+    python3 /absolute/path/to/agent/workspace.py /absolute/path/to/project --server /absolute/path/to/lean-beam-mcp
+
+Tools exposed (3 read-only/checkpoint tools by default; ~3.2 KB total schema):
+
+- `check`: rescans the local import DAG, handles `lakefile`/`lean-toolchain` drops and deleted-module `.olean` cleanup, checkpoints dirty modules that have downstream consumers via `lean_save` in topological order (`save: "deps"` default), refreshes affected consumers (`lean_refresh`), classifies diagnostics (`timeout`, `visibility`, `guard`, `defeq`, `type_mismatch`, `unsolved_goals`, `unknown_id`, `tactic`, `syntax`), and attaches runnable `lean_todo` goals.
+- `probe`: dependency-aware single or batched multi-position (`probes`) speculative tactic or command (`mode: "command"`) probing with optional `profile: true` returning `elapsed_ms`, `phase_spans`, `top_spans`, and `fastest_ok`.
+- `context`: returns local imports, direct/transitive consumers, declaration headers, diagnostics/todos, and numbered source excerpts around errors/todos in one call.
+- `edit_and_check` (opt-in via `--allow-edits`): validates and stages multi-file / multi-hunk edits in memory before writing, then runs `check` with consumer recheck.
+
+`agent/planner.py` generalizes strategy planning to arbitrary multi-file Lean 4.38 projects: it extracts live `todos`, local definitions, and imported local workspace definitions (for cross-module proof bridges), compiles reusable strategies (`simp`, `arith`, `cases`, generalized `induction`, `rewrite`, `apply`/`exact`, `custom`), tests candidates through Beam backtracking + isolated replay, and runs targeted feedback repair on unsolved goals.
+
+### Reproduce multi-file tests and benchmarks
+
+Run all unit, integration, and anti-gaming kernel-replay negative-control tests (17 tests):
+
+    export BEAM_SERVER="/path/to/lean-beam-mcp"
+    export TEST_PROJECT="$(mktemp -d)"
+    echo 'leanprover/lean4:v4.38.0-rc2' > "$TEST_PROJECT/lean-toolchain"
+    echo 'name = "prooflab"' > "$TEST_PROJECT/lakefile.toml"
+    PYTHONPATH=agent LEAN_NUM_THREADS=4 python3 -m unittest discover -s agent -p 'test_*.py' -v
+
+Run the deterministic multi-file tool benchmark (`lean-lsp-mcp`, `upstream-beam`, `workspace-beam`) and the 14-task 4-arm paired replay benchmark (`plain-lake`, `lean-lsp-mcp`, `upstream-beam`, `workspace-beam`, each independently verified by fresh `lake clean && lake build` + exact-statement and standard-axioms `lake env lean --stdin` replay):
+
+    PYTHONPATH=agent LEAN_NUM_THREADS=4 python3 agent/bench_multi.py --mode tool --reps 3 \
+      --beam-server "$BEAM_SERVER" --lsp-server "$LSP_SERVER" > agent/tool-multi.jsonl
+    PYTHONPATH=agent LEAN_NUM_THREADS=4 python3 agent/replay_bench.py --reps 1 \
+      --beam-server "$BEAM_SERVER" --lsp-server "$LSP_SERVER" > agent/replay-multi.jsonl
+    python3 agent/report_multi.py agent/tool-multi.jsonl
+    python3 agent/report_multi.py agent/model-multi.jsonl
