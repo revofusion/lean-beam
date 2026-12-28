@@ -23,7 +23,7 @@ WORDS = set("""induction cases generalizing with nil cons exact apply by intro i
   split all_goals first solve trivial done unfold dsimp change have show from
   simp_arith grind aesop subst revert specialize rename_i next case congr
   suffices at using simpa calc Nat List Bool True False true false if then else
-  succ zero le_refl add_assoc add_comm add_left_comm length_cons length_nil
+  transform keepCount revAcc total rec casesOn recOn succ zero le_refl add_assoc add_comm add_left_comm length_cons length_nil
   append_assoc cons_append nil_append reverse_append reverse_cons append_nil
   reverse_nil add_zero zero_add add_succ succ_add succ_eq_add_one sub_add_cancel
   length take_append_drop target xs ys acc n f p a b c h t hd tl ih x l as bs
@@ -82,9 +82,14 @@ def trial(name, mode, rep):
             items, usage = generate(prompt + f"\nReturn 1 to {limit} alternatives.")
             step = dict(usage=usage)
             record["rounds"].append(step)
-            if not isinstance(items, list) or not 1 <= len(items) <= limit or not all(map(permitted, items)):
+            if isinstance(items, list) and 1 <= len(items) <= limit:
+                step["rejected"] = sum(not permitted(t) for t in items)
+                items = [t for t in items if permitted(t)]
+            else:
+                items = []
+            if not items:
                 step["invalid"] = True
-                prompt += "\nInvalid format or unsupported vocabulary. Use simple tactics."
+                prompt += "\nInvalid format or unsupported vocabulary. Use simple tactics with minimal names. Return one plain JSON array."
                 continue
             remaining -= len(items)
             step["tries"] = items
